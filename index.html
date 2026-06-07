@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preventivatore | RAL Color Tool</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="brand">
+        <svg class="brand-icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="1" y="1" width="11" height="11" rx="2" fill="#ef4444"/>
+          <rect x="16" y="1" width="11" height="11" rx="2" fill="#3b82f6"/>
+          <rect x="1" y="16" width="11" height="11" rx="2" fill="#22c55e"/>
+          <rect x="16" y="16" width="11" height="11" rx="2" fill="#f59e0b"/>
+        </svg>
+        <span>RAL Color Tool</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Preventivatore Lavorazioni</h1>
+      <p class="hero-sub">Carica il file del tuo logo, specifica le dimensioni e ottieni il tuo preventivo personalizzato.</p>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <form id="quoteForm" novalidate>
+
+      <!-- STEP 1 — File -->
+      <div class="card" id="card-upload">
+        <div class="card-title">
+          <div class="step-badge">1</div>
+          <div>
+            <h2>File del logo</h2>
+            <p class="card-desc">Carica l'immagine o il PDF del tuo logo/artwork</p>
+          </div>
+        </div>
+
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,.pdf" hidden>
+
+          <div class="upload-placeholder" id="uploadPlaceholder">
+            <div class="upload-icon-wrap">
+              <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+                <circle cx="26" cy="26" r="25" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1.5"/>
+                <path d="M26 14v16" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M18 22l8-8 8 8" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 36h24" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <p class="upload-main-label">Trascina qui il tuo file</p>
+            <p class="upload-or">oppure</p>
+            <button type="button" class="btn-outline" id="browseBtn">Sfoglia file</button>
+            <p class="upload-formats">JPG · PNG · SVG · GIF · WebP · PDF &nbsp;·&nbsp; max 20 MB</p>
+          </div>
+
+          <div class="upload-preview-wrap" id="uploadPreviewWrap" hidden>
+            <div class="preview-media">
+              <img id="imgPreview" class="preview-img" alt="Anteprima file caricato" hidden>
+              <canvas id="pdfCanvas" class="preview-img" hidden></canvas>
+              <div class="pdf-fallback" id="pdfFallback" hidden>
+                <svg width="56" height="70" viewBox="0 0 56 70" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="52" height="66" rx="4" fill="#fee2e2" stroke="#fca5a5" stroke-width="2"/>
+                  <text x="28" y="44" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#dc2626">PDF</text>
+                </svg>
+              </div>
+            </div>
+            <div class="preview-details">
+              <p class="preview-name" id="previewName"></p>
+              <p class="preview-dims" id="previewDims"></p>
+              <button type="button" class="btn-remove" id="removeFileBtn">✕ Rimuovi file</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner" id="fileBanner" hidden></div>
+      </div>
+
+      <!-- STEP 2 — Dimensioni -->
+      <div class="card" id="card-dims">
+        <div class="card-title">
+          <div class="step-badge">2</div>
+          <div>
+            <h2>Dimensioni del lavoro finito</h2>
+            <p class="card-desc">Inserisci larghezza e altezza della lavorazione (in centimetri)</p>
+          </div>
+        </div>
+
+        <div class="dims-row">
+          <div class="field-group">
+            <label for="inputWidth">Larghezza</label>
+            <div class="field-input-wrap">
+              <input type="number" id="inputWidth" placeholder="es. 100" min="1" max="10000" step="0.1" autocomplete="off">
+              <span class="field-unit">cm</span>
+            </div>
+          </div>
+
+          <div class="dims-sep">×</div>
+
+          <div class="field-group">
+            <label for="inputHeight">Altezza</label>
+            <div class="field-input-wrap">
+              <input type="number" id="inputHeight" placeholder="es. 50" min="1" max="10000" step="0.1" autocomplete="off">
+              <span class="field-unit">cm</span>
+            </div>
+          </div>
+
+          <div class="dims-area-box" id="dimsAreaBox" hidden>
+            <span class="area-lbl">Area</span>
+            <span class="area-val" id="areaVal">—</span>
+            <span class="area-unit">cm²</span>
+          </div>
+        </div>
+
+        <div class="banner" id="proportionBanner" hidden></div>
+      </div>
+
+      <!-- STEP 3 — Spessore -->
+      <div class="card" id="card-thickness">
+        <div class="card-title">
+          <div class="step-badge">3</div>
+          <div>
+            <h2>Spessore del materiale</h2>
+            <p class="card-desc">Seleziona la profondità della lavorazione 3D</p>
+          </div>
+        </div>
+
+        <div class="thickness-grid" id="thicknessGrid"></div>
+
+        <p class="thickness-note" id="thicknessNote">Nessuno spessore selezionato</p>
+      </div>
+
+      <!-- STEP 4 — Colori -->
+      <div class="card" id="card-colors">
+        <div class="card-title">
+          <div class="step-badge">4</div>
+          <div>
+            <h2>Numero di colori RAL</h2>
+            <p class="card-desc">Quanti colori RAL diversi sono presenti nel logo?</p>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <button type="button" class="stepper-btn" id="colorMinus" aria-label="Riduci colori">−</button>
+          <div class="stepper-display">
+            <span class="stepper-val" id="colorVal">1</span>
+            <span class="stepper-lbl">colore/i RAL</span>
+          </div>
+          <button type="button" class="stepper-btn" id="colorPlus" aria-label="Aumenta colori">+</button>
+        </div>
+
+        <div class="banner" id="colorBanner" hidden></div>
+      </div>
+
+      <!-- Submit -->
+      <div class="submit-row">
+        <button type="submit" class="btn-primary btn-lg" id="calcBtn">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M9 1.5L11.25 6.75L17 7.5L13 11.5L14 17L9 14.25L4 17L5 11.5L1 7.5L6.75 6.75L9 1.5Z"
+              stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          Calcola Preventivo
+        </button>
+      </div>
+
+    </form>
+
+    <!-- Risultato -->
+    <div class="card result-card" id="resultCard" hidden>
+      <div class="card-title">
+        <div class="step-badge badge-euro">€</div>
+        <div>
+          <h2>Il tuo Preventivo</h2>
+          <p class="card-desc">Riepilogo configurazione e stima costi</p>
+        </div>
+      </div>
+      <div id="resultBody"></div>
+    </div>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© 2026 RAL Color Tool — Preventivatore Lavorazioni Personalizzate</p>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
