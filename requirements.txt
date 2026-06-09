@@ -1,0 +1,10 @@
+# Dipendenze per lo slicer STL + nesting
+trimesh>=4.0
+numpy>=1.24
+shapely>=2.0
+matplotlib>=3.6
+# Dipendenze runtime di trimesh usate dallo slicing/capping delle fette
+scipy>=1.10
+networkx>=3.0
+mapbox-earcut>=1.0
+rtree>=1.0

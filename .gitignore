@@ -1,0 +1,10 @@
+# Output generati
+output/
+output_*/
+examples/*.stl
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
