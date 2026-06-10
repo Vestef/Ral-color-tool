@@ -50,12 +50,36 @@ python -m stl_slicer modello.stl \
 | `--sheet W H` | `2000 1200` | Dimensioni della lastra di lavorazione |
 | `--axis` | `z` | Asse di affettamento (`x`/`y`/`z`) |
 | `--scale` | `1.0` | Fattore di scala sul modello |
-| `--spacing` | `10` | Distanza minima tra i pezzi (kerf + sicurezza) |
+| `--nesting` | `rect` | `rect` = ingombri rettangolari; `shape` = sagoma reale |
+| `--spacing` | `10` | Abbondanza/distanza minima tra i pezzi (kerf + sicurezza) |
 | `--margin` | `10` | Bordo non utilizzabile della lastra |
-| `--no-rotation` | off | Vieta la rotazione a 90° dei pezzi nel nesting |
+| `--no-rotation` | off | Vieta la rotazione dei pezzi nel nesting |
+| `--rotations` | `4` | [shape] N. di orientamenti provati (4 = 0/90/180/270°) |
+| `--step` | `10` | [shape] Passo della griglia di ricerca (più piccolo = più preciso, più lento) |
 | `--simplify` | `0.5` | Tolleranza di semplificazione della sagoma |
 | `--no-stl` | off | Non esportare gli STL delle singole fette |
 | `--out` | `output` | Cartella di output |
+
+### Nesting a sagoma reale (true-shape)
+
+Per sfruttare le concavità delle fette e incastrare i pezzi seguendo il
+**perimetro effettivo** (non l'ingombro rettangolare), usa `--nesting shape`:
+
+```bash
+python -m stl_slicer modello.stl --nesting shape \
+    --spacing 20 \        # "abbondanza" lasciata attorno a ogni pezzo
+    --rotations 8 \       # piu' orientamenti = incastri migliori
+    --step 8              # griglia piu' fine = piu' preciso (ma piu' lento)
+```
+
+- `--spacing` è l'**abbondanza** attorno a ogni inserto: garantisce un gap
+  minimo tra i pezzi (≥ spacing) — decidila tu in base a utensile e sicurezza.
+- L'algoritmo (Bottom-Left-Fill con rilevamento collisioni) prova le rotazioni
+  indicate e posiziona ogni pezzo nella prima posizione valida partendo dal
+  basso-sinistra, infilando i pezzi piccoli nei vuoti di quelli grandi.
+- **Prestazioni:** lo `shape` è più lento del `rect` (scansione su griglia).
+  Se è lento aumenta `--step`; per layout più stretti riducilo e aumenta
+  `--rotations`.
 
 ## Output
 
@@ -89,11 +113,14 @@ Nella cartella `--out`:
 - La **sagoma** di ogni fetta è la silhouette XY di *tutta* la geometria
   compresa nella fetta (unione dei triangoli proiettati): gli sporti che
   escono dal profilo inferiore sono quindi inclusi nel blank.
-- Il **nesting** tratta ogni pezzo come rettangolo (il blank da tagliare):
-  algoritmo MaxRects (Best Short Side Fit) con rotazione a 90° e spaziatura.
-  È l'approccio standard per il taglio lastre: robusto e prevedibile. Un
-  nesting a sagoma libera (poligonale) ridurrebbe ulteriormente gli sfridi
-  ma è molto più complesso: possibile estensione futura.
+- Il **nesting** è disponibile in due modalità:
+  - `rect` (default): ogni pezzo è un rettangolo (il blank da tagliare),
+    algoritmo MaxRects (Best Short Side Fit) con rotazione a 90° e spaziatura.
+    Robusto, prevedibile e veloce.
+  - `shape`: nesting a sagoma reale (Bottom-Left-Fill + collisioni Shapely)
+    che segue il perimetro effettivo e infila i pezzi nelle concavità,
+    riducendo gli sfridi. Lascia un'abbondanza configurabile attorno a ogni
+    pezzo. Più lento, regolabile con `--step` e `--rotations`.
 - Se una fetta eccede la lastra, lo strumento lo segnala: riduci lo spessore,
   affetta su un altro asse, o suddividi il pezzo nel CAD.
 

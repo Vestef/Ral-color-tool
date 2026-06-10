@@ -17,7 +17,8 @@ import sys
 
 from .slicer import load_mesh, slice_mesh
 from .nesting import nest
-from .plotting import plot_sheets
+from .nesting_shape import nest_shapes
+from .plotting import plot_sheets, plot_shape_sheets
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,12 +37,20 @@ def build_parser() -> argparse.ArgumentParser:
                    help="asse di affettamento (default z)")
     p.add_argument("--scale", type=float, default=1.0,
                    help="fattore di scala sul modello (es. 25.4 da pollici a mm)")
+    p.add_argument("--nesting", choices=["rect", "shape"], default="rect",
+                   help="rect = ingombri rettangolari (veloce); "
+                        "shape = sagoma reale, abbondanza attorno al perimetro")
     p.add_argument("--spacing", type=float, default=10.0,
-                   help="distanza minima tra i pezzi (kerf + sicurezza)")
+                   help="abbondanza/distanza minima tra i pezzi (kerf + sicurezza)")
     p.add_argument("--margin", type=float, default=10.0,
                    help="bordo non utilizzabile della lastra")
     p.add_argument("--no-rotation", action="store_true",
-                   help="vieta la rotazione a 90 gradi dei pezzi nel nesting")
+                   help="vieta la rotazione dei pezzi nel nesting")
+    p.add_argument("--rotations", type=int, default=4,
+                   help="[shape] numero di orientamenti provati (4 = 0/90/180/270)")
+    p.add_argument("--step", type=float, default=10.0,
+                   help="[shape] passo della griglia di ricerca (piu' piccolo = "
+                        "piu' preciso ma piu' lento)")
     p.add_argument("--simplify", type=float, default=0.5,
                    help="tolleranza di semplificazione della sagoma (unita' modello)")
     p.add_argument("--out", default="output", help="cartella di output")
@@ -82,13 +91,28 @@ def main(argv=None) -> int:
                 s.mesh.export(path)
 
     # nesting
-    items = [(s.index, s.width, s.height) for s in valid]
-    sheets = nest(items, args.sheet[0], args.sheet[1],
-                  spacing=args.spacing, margin=args.margin,
-                  allow_rotation=not args.no_rotation)
-    too_big = getattr(nest, "too_big", [])
+    footprints = {s.index: s.footprint for s in valid}
+    png = os.path.join(args.out, "layout.png")
 
-    print(f"Nesting su lastre {args.sheet[0]:.0f} x {args.sheet[1]:.0f} {args.unit}:")
+    if args.nesting == "shape":
+        parts = [(s.index, s.footprint) for s in valid if s.footprint is not None]
+        rotations = 1 if args.no_rotation else args.rotations
+        print(f"Nesting a sagoma reale (abbondanza {args.spacing} {args.unit}, "
+              f"{rotations} orientamenti, passo {args.step} {args.unit})...")
+        sheets = nest_shapes(parts, args.sheet[0], args.sheet[1],
+                             clearance=args.spacing, margin=args.margin,
+                             rotations=rotations, step=args.step)
+        too_big = getattr(nest_shapes, "too_big", [])
+        plot_shape_sheets(sheets, png, clearance=args.spacing, unit=args.unit)
+    else:
+        items = [(s.index, s.width, s.height) for s in valid]
+        sheets = nest(items, args.sheet[0], args.sheet[1],
+                      spacing=args.spacing, margin=args.margin,
+                      allow_rotation=not args.no_rotation)
+        too_big = getattr(nest, "too_big", [])
+        plot_sheets(sheets, footprints, png, unit=args.unit)
+
+    print(f"Lastre {args.sheet[0]:.0f} x {args.sheet[1]:.0f} {args.unit}:")
     print(f"  lastre necessarie: {len(sheets)}")
     for i, sh in enumerate(sheets):
         print(f"    lastra {i + 1}: {len(sh.placements)} pezzi, "
@@ -96,11 +120,6 @@ def main(argv=None) -> int:
     if too_big:
         print(f"  ATTENZIONE: {len(too_big)} fette eccedono la lastra "
               f"(indici {too_big}). Riduci slice-height o suddividi i pezzi.")
-
-    # visualizzazione
-    footprints = {s.index: s.footprint for s in valid}
-    png = os.path.join(args.out, "layout.png")
-    plot_sheets(sheets, footprints, png, unit=args.unit)
     print(f"  layout salvato in {png}")
 
     # report JSON + CSV
@@ -109,6 +128,7 @@ def main(argv=None) -> int:
         "unit": args.unit,
         "slice_height": args.slice_height,
         "sheet": {"width": args.sheet[0], "height": args.sheet[1]},
+        "nesting": args.nesting,
         "spacing": args.spacing,
         "margin": args.margin,
         "n_slabs": len(valid),
@@ -122,14 +142,25 @@ def main(argv=None) -> int:
                  "placements": []}
         for p in sh.placements:
             slab = next(s for s in valid if s.index == p.item_id)
-            entry = {
-                "fetta": p.item_id,
-                "x": round(p.x, 2), "y": round(p.y, 2),
-                "w": round(p.w, 2), "h": round(p.h, 2),
-                "ruotato": p.rotated,
-                "z_bottom": round(slab.z_bottom, 2),
-                "z_top": round(slab.z_top, 2),
-            }
+            if args.nesting == "shape":
+                minx, miny, maxx, maxy = p.geometry.bounds
+                entry = {
+                    "fetta": p.item_id,
+                    "x": round(minx, 2), "y": round(miny, 2),
+                    "w": round(maxx - minx, 2), "h": round(maxy - miny, 2),
+                    "angolo": round(p.angle, 2),
+                    "z_bottom": round(slab.z_bottom, 2),
+                    "z_top": round(slab.z_top, 2),
+                }
+            else:
+                entry = {
+                    "fetta": p.item_id,
+                    "x": round(p.x, 2), "y": round(p.y, 2),
+                    "w": round(p.w, 2), "h": round(p.h, 2),
+                    "ruotato": p.rotated,
+                    "z_bottom": round(slab.z_bottom, 2),
+                    "z_top": round(slab.z_top, 2),
+                }
             sdata["placements"].append(entry)
             csv_rows.append({"lastra": i + 1, **entry})
         report["sheets"].append(sdata)
